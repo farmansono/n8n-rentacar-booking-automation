@@ -1,0 +1,357 @@
+{
+  "name": "Rent-a-Car Lead + Booking Automation (Demo)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Rent-a-Car Lead + Booking Automation (DEMO)\n\n**Flow:** enquiry comes in -> customer gets an instant acknowledgement -> booking is saved -> owner gets an instant alert -> if the customer has not confirmed within 2 hours, one follow-up is sent.\n\n**Setup (client side):** connect your own WhatsApp Business number at the three send steps, and your own Google Sheet at the save step. Your accounts stay yours - this file holds no passwords or keys.\n\n**Trigger:** a website form or WhatsApp enquiry posts JSON to the webhook: name, phone, car_type, pickup_date, return_date, city.\n\nBuilt by Farman - demo with test data only.",
+        "height": 340,
+        "width": 460,
+        "color": 4
+      },
+      "id": "note-1",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rentacar-enquiry",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Enquiry Received (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ],
+      "webhookId": "rentacar-enquiry-demo"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const businessName = 'Demo City Rentals';\nconst followUpAfterHours = 2;\nconst out = [];\nfor (const [idx, item] of $input.all().entries()) {\n  const d = item.json;\n  const name = String(d.name || '').trim();\n  const phone = String(d.phone || '').trim();\n  const carType = String(d.car_type || '').trim();\n  const pickupDate = String(d.pickup_date || '').trim();\n  const returnDate = String(d.return_date || '').trim();\n  const city = String(d.city || '').trim();\n  const now = new Date();\n  const bookingId = 'BK-' + now.getTime().toString(36).toUpperCase() + '-' + String(idx + 1).padStart(2, '0');\n  const customerReply = `Hi ${name}, thanks for your enquiry with ${businessName}. We have your request: a ${carType} in ${city}, pickup on ${pickupDate}, return on ${returnDate}. We are checking availability now and will confirm your booking shortly. If anything changes, just reply to this message.`;\n  const ownerAlert = `New booking enquiry - ${bookingId}\\nName: ${name}\\nPhone: ${phone}\\nCar: ${carType}\\nCity: ${city}\\nPickup: ${pickupDate}\\nReturn: ${returnDate}\\nThe customer has been sent an acknowledgement. Please confirm availability.`;\n  const followUpMessage = `Hi ${name}, just following up on your enquiry for a ${carType} in ${city} on ${pickupDate}. Would you like us to hold this booking for you? Reply YES and we will confirm it straight away.`;\n  out.push({ json: {\n    booking_id: bookingId,\n    business_name: businessName,\n    customer_name: name,\n    customer_phone: phone,\n    car_type: carType,\n    city: city,\n    pickup_date: pickupDate,\n    return_date: returnDate,\n    status: 'awaiting_confirmation',\n    received_at: now.toISOString(),\n    follow_up_after_hours: followUpAfterHours,\n    customerReply: customerReply,\n    ownerAlert: ownerAlert,\n    followUpMessage: followUpMessage\n  }});\n}\nreturn out;"
+      },
+      "id": "node-code",
+      "name": "Build Messages & Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "channel",
+              "value": "WhatsApp",
+              "type": "string"
+            },
+            {
+              "id": "a1",
+              "name": "to",
+              "value": "={{$json.customer_phone}}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "message",
+              "value": "={{$json.customerReply}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-reply",
+      "name": "Send Customer Reply (WhatsApp)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "booking_id",
+              "value": "={{$json.booking_id}}",
+              "type": "string"
+            },
+            {
+              "id": "a1",
+              "name": "customer_name",
+              "value": "={{$json.customer_name}}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "customer_phone",
+              "value": "={{$json.customer_phone}}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "car_type",
+              "value": "={{$json.car_type}}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "city",
+              "value": "={{$json.city}}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "pickup_date",
+              "value": "={{$json.pickup_date}}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "return_date",
+              "value": "={{$json.return_date}}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "status",
+              "value": "={{$json.status}}",
+              "type": "string"
+            },
+            {
+              "id": "a8",
+              "name": "received_at",
+              "value": "={{$json.received_at}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-save",
+      "name": "Save Booking Record (Google Sheets)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "channel",
+              "value": "WhatsApp",
+              "type": "string"
+            },
+            {
+              "id": "a1",
+              "name": "to",
+              "value": "OWNER_NUMBER_HERE",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "message",
+              "value": "={{$json.ownerAlert}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-owner",
+      "name": "Send Owner Alert (WhatsApp)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "hours"
+      },
+      "id": "node-wait",
+      "name": "Wait 2 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{$json.status}}",
+              "rightValue": "awaiting_confirmation",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if",
+      "name": "Still Unconfirmed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "channel",
+              "value": "WhatsApp",
+              "type": "string"
+            },
+            {
+              "id": "a1",
+              "name": "to",
+              "value": "={{$json.customer_phone}}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "message",
+              "value": "={{$json.followUpMessage}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-followup",
+      "name": "Send Follow-Up (WhatsApp)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1720,
+        520
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "node-noop",
+      "name": "Confirmed - No Follow-Up",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        660
+      ]
+    }
+  ],
+  "connections": {
+    "Enquiry Received (Webhook)": {
+      "main": [
+        [
+          {
+            "node": "Build Messages & Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Messages & Record": {
+      "main": [
+        [
+          {
+            "node": "Send Customer Reply (WhatsApp)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save Booking Record (Google Sheets)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Owner Alert (WhatsApp)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait 2 Hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2 Hours": {
+      "main": [
+        [
+          {
+            "node": "Still Unconfirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Unconfirmed?": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-Up (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirmed - No Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
